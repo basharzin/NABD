@@ -125,30 +125,40 @@ What the coursework asks for in Phase 2, and who does what. Most of these marks 
 
 ## Git workflow
 
-Each member works on their own branch and merges into main through a pull request.
+The repository has only **main** and one branch per member. Each member always works on their own branch and merges into main through a pull request.
 
-| Member | Phase 1 branch | Phase 2 branch |
+| Member | Branch | Part |
 |---|---|---|
-| Bashar | feature/requests | feature/bashar-phase2 |
-| Karim | feature/mapkarim | feature/karim-phase2 |
-| Malek | feature/donation | feature/malek-phase2 |
-| Abdulmajid | feature/profileabdulmajeed | feature/abdulmajid-phase2 |
+| Bashar | `bashar-requests` | Requests, login, shared code |
+| Karim | `karim-map` | Map, Google Maps, location |
+| Malek | `malek-donation` | Donation |
+| Abdulmajid | `abdulmajid-profile` | Profile, settings, notifications |
 
-Start a Phase 2 branch:
+First time, switch to your branch:
 
 ```
-git switch main
-git pull
-git switch -c feature/<your-name>-phase2
+git fetch
+git switch <your-branch>
 ```
 
-When main has something new you need (for example Bashar's login), bring it into your branch:
+Every time you start working, bring the latest main into your branch:
 
 ```
 git pull origin main
 ```
 
+When your work is ready:
+
+```
+npx tsc --noEmit
+git add -A
+git commit -m "Short description of what you did"
+git push
+```
+
+Then open a pull request from your branch to main on GitHub. Bashar reviews and merges it. Keep using the same branch after the merge.
+
 Rules:
 - Only change files inside your own feature folder. If you need a change in `shared/` or `app/`, ask Bashar.
 - Never commit `.env.local`.
-- Run `npx tsc --noEmit` before you push. It must show no errors.
+- `npx tsc --noEmit` must show no errors before you push.
