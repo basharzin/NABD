@@ -25,6 +25,21 @@ export default function HospitalsMapScreen() {
         </Pressable>
       </View>
 
+      {/* location status: grey when all is fine, orange with buttons when there is a problem */}
+      <Text style={vm.hasLocationProblem ? styles.notice : styles.info}>{vm.locationMessage}</Text>
+      {vm.hasLocationProblem && (
+        <View style={styles.row}>
+          <Pressable style={styles.smallButton} onPress={vm.retryLocation}>
+            <Text style={styles.smallButtonText}>Try again</Text>
+          </Pressable>
+          {vm.showOpenSettings && (
+            <Pressable style={styles.smallButton} onPress={vm.openLocationSettings}>
+              <Text style={styles.smallButtonText}>Open settings</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+
       {vm.notice !== '' && <Text style={styles.notice}>{vm.notice}</Text>}
 
       {vm.loading ? (

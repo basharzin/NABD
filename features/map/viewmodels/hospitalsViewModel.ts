@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
+import * as Location from 'expo-location';
 import { BLOOD_TYPES, DONORS } from '@/shared/models/data';
 import { BloodType, Donor, Hospital } from '@/shared/models/types';
 import { canGiveTo } from '@/shared/utils';
@@ -78,12 +79,65 @@ export function filterHospitals(list: HospitalItem[], search: string, onlyBloodB
   return result;
 }
 
-// Nearest first when distances are known, otherwise by name.
+// Hospitals with a known distance come first, nearest first.
+// Hospitals with an unknown distance (null) come after them, sorted by name.
 export function sortHospitals(list: HospitalItem[]): HospitalItem[] {
   return [...list].sort((a, b) => {
     if (a.distance !== null && b.distance !== null) return a.distance - b.distance;
-    return a.name.localeCompare(b.name);
+    if (a.distance !== null) return -1; // only a is known: a first
+    if (b.distance !== null) return 1; // only b is known: b first
+    return a.name.localeCompare(b.name); // both unknown: by name
   });
+}
+
+// ---------- Device location (expo-location) ----------
+
+// What we know about the user's location, shown to the user as a message.
+//   loading   : asking for permission / finding the position
+//   ready     : we have the position, distances are shown
+//   denied    : the user said no to location permission
+//   unknown   : the permission could not be checked
+//   failed    : permission is OK but the phone could not give a (valid) position
+export type LocationStatus = 'loading' | 'ready' | 'denied' | 'unknown' | 'failed';
+
+export function locationMessage(status: LocationStatus): string {
+  switch (status) {
+    case 'loading':
+      return 'Finding your location...';
+    case 'ready':
+      return 'Sorted by distance from you.';
+    case 'denied':
+      return 'Location permission is off, so distances are not shown.';
+    case 'unknown':
+      return 'Could not check the location permission, so distances are not shown.';
+    case 'failed':
+      return 'Could not get your location. Make sure Location is turned on, then try again.';
+  }
+}
+
+const LOCATION_TIMEOUT_MS = 15000; // give up after 15 seconds (for example indoors with no signal)
+
+// Gets the phone's position. Throws an error if it takes too long or the coordinates are invalid.
+async function getDevicePosition(): Promise<Position> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Location timeout')), LOCATION_TIMEOUT_MS);
+  });
+
+  try {
+    // whichever finishes first wins: the real position or the 15-second timeout
+    const result = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      timeout,
+    ]);
+    const { latitude, longitude } = result.coords;
+    if (!isValidCoordinate(latitude, longitude)) {
+      throw new Error('Invalid coordinates from the device');
+    }
+    return { latitude, longitude };
+  } finally {
+    clearTimeout(timer); // always stop the timer
+  }
 }
 
 // Message shown when the hospitals list is empty. This is a normal result, not an error.
@@ -132,6 +186,9 @@ export function useHospitalsViewModel() {
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [onlyBloodBanks, setOnlyBloodBanks] = useState(false);
+  const [userPosition, setUserPosition] = useState<Position | null>(null);
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>('loading');
+  const [canAskAgain, setCanAskAgain] = useState(true);
 
   async function loadHospitals() {
     setLoading(true);
@@ -164,12 +221,53 @@ export function useHospitalsViewModel() {
     setError('Could not load hospitals. Check your internet and try again.');
   }
 
+  // Step 1: ask for permission. Step 2: if allowed, get the position.
+  // Called once when the screen opens, and again only when the user taps "Try again".
+  async function loadLocation() {
+    setLocationStatus('loading');
+
+    let permission;
+    try {
+      permission = await Location.requestForegroundPermissionsAsync();
+    } catch (e) {
+      setUserPosition(null);
+      setLocationStatus('unknown');
+      return;
+    }
+
+    setCanAskAgain(permission.canAskAgain);
+    if (permission.status !== 'granted') {
+      setUserPosition(null);
+      setLocationStatus(permission.status === 'denied' ? 'denied' : 'unknown');
+      return;
+    }
+
+    try {
+      setUserPosition(await getDevicePosition());
+      setLocationStatus('ready');
+    } catch (e) {
+      setUserPosition(null);
+      setLocationStatus('failed');
+    }
+  }
+
+  // When the phone will not show the permission popup again, the user must allow it in Settings.
+  async function openLocationSettings() {
+    try {
+      await Linking.openSettings();
+    } catch (e) {
+      // nothing else we can do; the message on screen already explains the problem
+    }
+  }
+
+  // [] = run only once, when the screen opens (not on every render)
   useEffect(() => {
     loadHospitals();
+    loadLocation();
   }, []);
 
-  // location is added in a later step; until then distances are unknown (null)
-  const hospitals = sortHospitals(filterHospitals(addDistances(rows, null), search, onlyBloodBanks));
+  // distance is null for every hospital until we have the user's position
+  const hospitals = sortHospitals(filterHospitals(addDistances(rows, userPosition), search, onlyBloodBanks));
   const hasSearch = normalizeSearch(search) !== '';
   const emptyMessage = hospitalsEmptyMessage(search, onlyBloodBanks);
 
@@ -179,6 +277,12 @@ export function useHospitalsViewModel() {
     error,
     notice,
     reload: loadHospitals,
+    locationStatus,
+    locationMessage: locationMessage(locationStatus),
+    hasLocationProblem: locationStatus === 'denied' || locationStatus === 'unknown' || locationStatus === 'failed',
+    retryLocation: loadLocation,
+    showOpenSettings: locationStatus === 'denied' && !canAskAgain,
+    openLocationSettings,
     search,
     setSearch,
     hasSearch,
