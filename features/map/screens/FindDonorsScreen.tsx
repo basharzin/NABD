@@ -6,7 +6,7 @@ import { useFindDonorsViewModel } from '@/features/map/viewmodels/hospitalsViewM
 const DISTANCES = [5, 10, 20];
 
 export default function FindDonorsScreen() {
-  const { donors, bloodType, setBloodType, maxDistance, setMaxDistance } = useFindDonorsViewModel();
+  const { donors, bloodType, setBloodType, bloodTypeError, maxDistance, setMaxDistance } = useFindDonorsViewModel();
 
   return (
     <View style={styles.screen}>
@@ -21,6 +21,7 @@ export default function FindDonorsScreen() {
           </Pressable>
         ))}
       </View>
+      {bloodTypeError !== '' && <Text style={styles.error}>{bloodTypeError}</Text>}
 
       <Text style={styles.label}>Distance</Text>
       <View style={styles.wrap}>
@@ -31,7 +32,7 @@ export default function FindDonorsScreen() {
         ))}
       </View>
 
-      <Text style={styles.result}>{donors.length} donors found</Text>
+      {bloodType && <Text style={styles.result}>{donors.length} donors found</Text>}
 
       <FlatList
         data={donors}
@@ -48,7 +49,7 @@ export default function FindDonorsScreen() {
             </View>
           </View>
         )}
-        ListEmptyComponent={<Text style={styles.info}>No donors found. Try a bigger distance.</Text>}
+        ListEmptyComponent={bloodType ? <Text style={styles.info}>No donors found. Try a bigger distance.</Text> : undefined}
       />
     </View>
   );
@@ -57,6 +58,7 @@ export default function FindDonorsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: 16, gap: 8, backgroundColor: Colors.background },
   label: { fontWeight: '600', color: Colors.text, marginTop: 4 },
+  error: { color: Colors.primary },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.white },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },

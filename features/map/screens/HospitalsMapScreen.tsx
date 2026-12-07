@@ -1,45 +1,66 @@
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import Colors from '@/shared/Colors';
 import { useHospitalsViewModel } from '@/features/map/viewmodels/hospitalsViewModel';
 
 export default function HospitalsMapScreen() {
-  const { hospitals, search, setSearch, onlyBloodBanks, setOnlyBloodBanks } = useHospitalsViewModel();
+  const vm = useHospitalsViewModel();
 
   return (
     <View style={styles.screen}>
-      <TextInput style={styles.input} placeholder="Search hospitals" value={search} onChangeText={setSearch} />
+      <TextInput
+        style={[styles.input, vm.searchError !== '' && styles.inputError]}
+        placeholder="Search hospitals"
+        value={vm.search}
+        onChangeText={vm.setSearch}
+        maxLength={50}
+      />
+      {vm.searchError !== '' && <Text style={styles.error}>{vm.searchError}</Text>}
 
-      {/* the real Google Map is added in Phase 2 */}
+      {/* the real Google Map replaces this box in the next step */}
       <View style={styles.map}>
         <Text style={styles.mapText}>Map</Text>
-        <Text style={styles.mapSmall}>{hospitals.length} hospitals near you</Text>
+        <Text style={styles.mapSmall}>{vm.hospitals.length} hospitals</Text>
       </View>
 
       <View style={styles.row}>
-        <Pressable style={styles.smallButton} onPress={() => setOnlyBloodBanks(!onlyBloodBanks)}>
-          <Text style={styles.smallButtonText}>{onlyBloodBanks ? 'Show all' : 'Blood banks only'}</Text>
+        <Pressable style={styles.smallButton} onPress={() => vm.setOnlyBloodBanks(!vm.onlyBloodBanks)}>
+          <Text style={styles.smallButtonText}>{vm.onlyBloodBanks ? 'Show all' : 'Blood banks only'}</Text>
         </Pressable>
         <Pressable style={styles.smallButton} onPress={() => router.push('/find-donors')}>
           <Text style={styles.smallButtonText}>Find donors</Text>
         </Pressable>
       </View>
 
-      <FlatList
-        data={hospitals}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{ gap: 10 }}
-        renderItem={({ item }) => (
-          <Pressable style={styles.card} onPress={() => router.push(`/hospital/${item.id}`)}>
-            <Text style={styles.name}>{item.name}</Text>
-            <Text style={styles.info}>
-              {item.area} - {item.distance} km
-            </Text>
-            {item.hasBloodBank && <Text style={styles.badge}>Blood bank</Text>}
+      {vm.notice !== '' && <Text style={styles.notice}>{vm.notice}</Text>}
+
+      {vm.loading ? (
+        <ActivityIndicator color={Colors.primary} style={{ marginTop: 20 }} />
+      ) : vm.error !== '' ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.error}>{vm.error}</Text>
+          <Pressable style={styles.smallButton} onPress={vm.reload}>
+            <Text style={styles.smallButtonText}>Try again</Text>
           </Pressable>
-        )}
-        ListEmptyComponent={<Text style={styles.info}>No hospitals found.</Text>}
-      />
+        </View>
+      ) : (
+        <FlatList
+          data={vm.hospitals}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ gap: 10 }}
+          renderItem={({ item }) => (
+            <Pressable style={styles.card} onPress={() => router.push(`/hospital/${item.id}`)}>
+              <Text style={styles.name}>{item.name}</Text>
+              <Text style={styles.info}>
+                {item.area}
+                {item.distance !== null ? ` - ${item.distance} km` : ''}
+              </Text>
+              {item.hasBloodBank && <Text style={styles.badge}>Blood bank</Text>}
+            </Pressable>
+          )}
+          ListEmptyComponent={vm.searchError === '' ? <Text style={styles.info}>{vm.emptyMessage}</Text> : undefined}
+        />
+      )}
     </View>
   );
 }
@@ -47,6 +68,10 @@ export default function HospitalsMapScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: 16, gap: 12, backgroundColor: Colors.background },
   input: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, padding: 12 },
+  inputError: { borderColor: Colors.primary },
+  error: { color: Colors.primary },
+  errorBox: { gap: 10, marginTop: 10 },
+  notice: { color: Colors.orange },
   map: { height: 150, backgroundColor: '#E6ECF0', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   mapText: { fontSize: 18, fontWeight: 'bold', color: Colors.grey },
   mapSmall: { color: Colors.grey },

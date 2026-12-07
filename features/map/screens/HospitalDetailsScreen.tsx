@@ -1,14 +1,25 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import Colors from '@/shared/Colors';
-import { getHospital } from '@/features/map/viewmodels/hospitalsViewModel';
+import { useHospitalDetailsViewModel } from '@/features/map/viewmodels/hospitalsViewModel';
 
 export default function HospitalDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const hospital = getHospital(id);
+  const { hospital, loading, error, reload, openDirections, directionsError } = useHospitalDetailsViewModel(id);
 
-  if (!hospital) {
-    return <Text style={styles.notFound}>Hospital not found</Text>;
+  if (loading) {
+    return <ActivityIndicator color={Colors.primary} style={{ marginTop: 40 }} />;
+  }
+
+  if (error !== '' || !hospital) {
+    return (
+      <View style={styles.screen}>
+        <Text style={styles.error}>{error || 'Hospital not found.'}</Text>
+        <Pressable style={styles.secondButton} onPress={reload}>
+          <Text style={styles.secondButtonText}>Try again</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   return (
@@ -18,7 +29,7 @@ export default function HospitalDetailsScreen() {
       <View style={styles.card}>
         <Text style={styles.name}>{hospital.name}</Text>
         <Text style={styles.text}>Area: {hospital.area}</Text>
-        <Text style={styles.text}>Distance: {hospital.distance} km</Text>
+        {hospital.distance !== null && <Text style={styles.text}>Distance: {hospital.distance} km</Text>}
         <Text style={styles.text}>Hours: {hospital.hours}</Text>
         <Text style={styles.text}>Phone: {hospital.phone}</Text>
         <Text style={styles.text}>Blood bank: {hospital.hasBloodBank ? 'Yes' : 'No'}</Text>
@@ -32,6 +43,11 @@ export default function HospitalDetailsScreen() {
           </Text>
         </View>
       )}
+
+      <Pressable style={styles.secondButton} onPress={openDirections}>
+        <Text style={styles.secondButtonText}>Directions</Text>
+      </Pressable>
+      {directionsError !== '' && <Text style={styles.error}>{directionsError}</Text>}
 
       {hospital.hasBloodBank && (
         <Pressable style={styles.button} onPress={() => router.push('/book')}>
@@ -47,7 +63,7 @@ export default function HospitalDetailsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: 16, gap: 12, backgroundColor: Colors.background },
-  notFound: { padding: 20, textAlign: 'center' },
+  error: { color: Colors.primary, textAlign: 'center' },
   card: { backgroundColor: Colors.white, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, gap: 6 },
   name: { fontSize: 20, fontWeight: 'bold', color: Colors.text },
   subtitle: { fontSize: 16, fontWeight: '600', color: Colors.text },
