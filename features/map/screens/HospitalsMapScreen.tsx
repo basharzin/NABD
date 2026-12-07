@@ -8,14 +8,7 @@ export default function HospitalsMapScreen() {
 
   return (
     <View style={styles.screen}>
-      <TextInput
-        style={[styles.input, vm.searchError !== '' && styles.inputError]}
-        placeholder="Search hospitals"
-        value={vm.search}
-        onChangeText={vm.setSearch}
-        maxLength={50}
-      />
-      {vm.searchError !== '' && <Text style={styles.error}>{vm.searchError}</Text>}
+      <TextInput style={styles.input} placeholder="Search hospitals" value={vm.search} onChangeText={vm.setSearch} />
 
       {/* the real Google Map replaces this box in the next step */}
       <View style={styles.map}>
@@ -58,7 +51,16 @@ export default function HospitalsMapScreen() {
               {item.hasBloodBank && <Text style={styles.badge}>Blood bank</Text>}
             </Pressable>
           )}
-          ListEmptyComponent={vm.searchError === '' ? <Text style={styles.info}>{vm.emptyMessage}</Text> : undefined}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={styles.info}>{vm.emptyMessage}</Text>
+              {vm.hasSearch && (
+                <Pressable style={styles.smallButton} onPress={vm.clearSearch}>
+                  <Text style={styles.smallButtonText}>Clear search</Text>
+                </Pressable>
+              )}
+            </View>
+          }
         />
       )}
     </View>
@@ -68,7 +70,6 @@ export default function HospitalsMapScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: 16, gap: 12, backgroundColor: Colors.background },
   input: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, padding: 12 },
-  inputError: { borderColor: Colors.primary },
   error: { color: Colors.primary },
   errorBox: { gap: 10, marginTop: 10 },
   notice: { color: Colors.orange },
@@ -81,5 +82,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Colors.white, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: Colors.border },
   name: { fontSize: 16, fontWeight: '600', color: Colors.text },
   info: { color: Colors.grey, marginTop: 2 },
+  empty: { gap: 10 },
   badge: { color: Colors.primary, fontSize: 12, fontWeight: 'bold', marginTop: 6 },
 });

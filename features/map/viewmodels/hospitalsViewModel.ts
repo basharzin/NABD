@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
-import { DONORS } from '@/shared/models/data';
+import { BLOOD_TYPES, DONORS } from '@/shared/models/data';
 import { BloodType, Donor, Hospital } from '@/shared/models/types';
 import { canGiveTo } from '@/shared/utils';
 import { getHospitalById, getHospitals, HospitalRow, loadHospitalsCache, saveHospitalsCache } from '@/features/map/api';
@@ -13,29 +13,65 @@ export type Position = { latitude: number; longitude: number };
 
 // ---------- Plain functions (no React), easy to unit test ----------
 
-// Distance in km between two points (haversine formula), rounded to 0.1 km.
-export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Earth radius in km
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  const km = 2 * R * Math.asin(Math.sqrt(a));
-  return Math.round(km * 10) / 10;
+// ---------- Distance (Haversine formula) ----------
+
+const EARTH_RADIUS_KM = 6371; // Earth's mean radius
+
+function toRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
 }
 
-// Adds the distance from the user to each hospital (null if unknown).
+// A coordinate is valid when it is a real number and inside the map:
+// latitude from -90 to 90, longitude from -180 to 180.
+export function isValidCoordinate(latitude: number, longitude: number): boolean {
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
+}
+
+// Straight-line ("as the crow flies") distance in km between two points on Earth.
+// Returns null when a coordinate is invalid, so a wrong distance is never shown.
+export function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number | null {
+  if (!isValidCoordinate(lat1, lon1) || !isValidCoordinate(lat2, lon2)) {
+    return null;
+  }
+
+  const dLat = toRadians(lat2 - lat1); // difference in latitude, in radians
+  const dLon = toRadians(lon2 - lon1); // difference in longitude, in radians
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const safeA = Math.min(1, Math.max(0, a));
+  const c = 2 * Math.atan2(Math.sqrt(safeA), Math.sqrt(1 - safeA)); // angle between the points, in radians
+
+  return EARTH_RADIUS_KM * c;
+}
+
+// Adds the distance from the user to each hospital, rounded to 0.1 km (null if unknown).
 export function addDistances(rows: HospitalRow[], user: Position | null): HospitalItem[] {
   return rows.map((h) => {
-    const hasCoords = h.latitude != null && h.longitude != null;
-    const distance = user && hasCoords ? distanceKm(user.latitude, user.longitude, h.latitude, h.longitude) : null;
+    const km = user ? calculateDistanceKm(user.latitude, user.longitude, h.latitude, h.longitude) : null;
+    const distance = km === null ? null : Math.round(km * 10) / 10;
     return { ...h, lowStock: h.lowStock ?? [], distance };
   });
 }
 
+// Makes search text easy to compare: no spaces at the start or end,
+// several spaces count as one, and upper/lower case does not matter.
+export function normalizeSearch(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+// An empty (or spaces-only) search keeps every hospital.
 export function filterHospitals(list: HospitalItem[], search: string, onlyBloodBanks: boolean): HospitalItem[] {
-  const text = search.trim().toLowerCase();
-  let result = list.filter((h) => h.name.toLowerCase().includes(text));
+  const text = normalizeSearch(search);
+  let result = text === '' ? list : list.filter((h) => normalizeSearch(h.name).includes(text));
   if (onlyBloodBanks) {
     result = result.filter((h) => h.hasBloodBank);
   }
@@ -50,19 +86,41 @@ export function sortHospitals(list: HospitalItem[]): HospitalItem[] {
   });
 }
 
-// Returns an error message, or '' when the search text is fine.
-const SEARCH_PATTERN = /^[a-zA-Z0-9؀-ۿ\s'.-]*$/; // English or Arabic letters, numbers, spaces
-export function validateSearch(search: string): string {
-  if (search.trim().length > 40) return 'Search is too long (40 characters max).';
-  if (!SEARCH_PATTERN.test(search)) return 'Use only letters, numbers and spaces.';
-  return '';
+// Message shown when the hospitals list is empty. This is a normal result, not an error.
+export function hospitalsEmptyMessage(search: string, onlyBloodBanks: boolean): string {
+  const text = search.trim().replace(/\s+/g, ' ');
+  const what = onlyBloodBanks ? 'blood banks' : 'hospitals';
+  if (text === '') return `No ${what} found.`;
+  return `No ${what} match "${text}". Check the spelling or clear the search.`;
 }
 
+// The distances the user can choose in Find Donors (km).
+export const DONOR_DISTANCES = [5, 10, 20];
+
+export function isBloodType(value: string): value is BloodType {
+  return (BLOOD_TYPES as string[]).includes(value);
+}
+
+export function isSupportedDistance(km: number): boolean {
+  return DONOR_DISTANCES.includes(km);
+}
+
+// Donors who can give to the patient's blood type (canGiveTo) within the distance, nearest first.
 export function findDonors(donors: Donor[], bloodType: BloodType | null, maxDistance: number): Donor[] {
-  if (!bloodType) return [];
+  if (!bloodType || !isBloodType(bloodType) || !isSupportedDistance(maxDistance)) return [];
   return donors
     .filter((d) => d.distance <= maxDistance && canGiveTo(d.bloodType, bloodType))
     .sort((a, b) => a.distance - b.distance);
+}
+
+export function donorCountText(count: number): string {
+  return count === 1 ? '1 donor found' : `${count} donors found`;
+}
+
+export function donorsEmptyMessage(bloodType: BloodType, maxDistance: number): string {
+  const message = `No donors who can give to ${bloodType} within ${maxDistance} km.`;
+  const biggest = Math.max(...DONOR_DISTANCES);
+  return maxDistance < biggest ? `${message} Try a bigger distance.` : message;
 }
 
 // ---------- Hospitals Map screen ----------
@@ -110,10 +168,10 @@ export function useHospitalsViewModel() {
     loadHospitals();
   }, []);
 
-  const searchError = validateSearch(search);
-  // location is added in the next step; until then distances are unknown (null)
-  const hospitals = searchError ? [] : sortHospitals(filterHospitals(addDistances(rows, null), search, onlyBloodBanks));
-  const emptyMessage = search.trim() ? `No hospital matches "${search.trim()}".` : 'No hospitals found.';
+  // location is added in a later step; until then distances are unknown (null)
+  const hospitals = sortHospitals(filterHospitals(addDistances(rows, null), search, onlyBloodBanks));
+  const hasSearch = normalizeSearch(search) !== '';
+  const emptyMessage = hospitalsEmptyMessage(search, onlyBloodBanks);
 
   return {
     hospitals,
@@ -123,7 +181,8 @@ export function useHospitalsViewModel() {
     reload: loadHospitals,
     search,
     setSearch,
-    searchError,
+    hasSearch,
+    clearSearch: () => setSearch(''),
     emptyMessage,
     onlyBloodBanks,
     setOnlyBloodBanks,
@@ -199,9 +258,44 @@ export function useHospitalDetailsViewModel(id: string) {
 export function useFindDonorsViewModel() {
   const [bloodType, setBloodType] = useState<BloodType | null>(null);
   const [maxDistance, setMaxDistance] = useState(10);
+  const [selectionError, setSelectionError] = useState('');
+
+  // Only accepts one of the 8 blood types in BLOOD_TYPES.
+  function selectBloodType(value: string) {
+    if (!isBloodType(value)) {
+      setSelectionError('Please choose one of the blood types shown.');
+      return;
+    }
+    setSelectionError('');
+    setBloodType(value);
+  }
+
+  // Only accepts one of the distances in DONOR_DISTANCES.
+  function selectDistance(km: number) {
+    if (!isSupportedDistance(km)) {
+      setSelectionError(`Please choose one of these distances: ${DONOR_DISTANCES.join(', ')} km.`);
+      return;
+    }
+    setSelectionError('');
+    setMaxDistance(km);
+  }
 
   const bloodTypeError = bloodType ? '' : 'Choose the blood type the patient needs.';
   const donors = findDonors(DONORS, bloodType, maxDistance);
+  // the count and the empty message come from the same list the screen shows
+  const countText = bloodType ? donorCountText(donors.length) : '';
+  const emptyMessage = bloodType ? donorsEmptyMessage(bloodType, maxDistance) : '';
 
-  return { donors, bloodType, setBloodType, bloodTypeError, maxDistance, setMaxDistance };
+  return {
+    donors,
+    countText,
+    emptyMessage,
+    bloodType,
+    selectBloodType,
+    bloodTypeError,
+    selectionError,
+    maxDistance,
+    selectDistance,
+    distances: DONOR_DISTANCES,
+  };
 }

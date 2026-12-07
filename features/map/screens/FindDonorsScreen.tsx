@@ -3,10 +3,8 @@ import Colors from '@/shared/Colors';
 import { BLOOD_TYPES } from '@/shared/models/data';
 import { useFindDonorsViewModel } from '@/features/map/viewmodels/hospitalsViewModel';
 
-const DISTANCES = [5, 10, 20];
-
 export default function FindDonorsScreen() {
-  const { donors, bloodType, setBloodType, bloodTypeError, maxDistance, setMaxDistance } = useFindDonorsViewModel();
+  const vm = useFindDonorsViewModel();
 
   return (
     <View style={styles.screen}>
@@ -15,27 +13,29 @@ export default function FindDonorsScreen() {
         {BLOOD_TYPES.map((type) => (
           <Pressable
             key={type}
-            style={[styles.chip, bloodType === type && styles.chipActive]}
-            onPress={() => setBloodType(type)}>
-            <Text style={bloodType === type ? styles.chipTextActive : styles.chipText}>{type}</Text>
+            style={[styles.chip, vm.bloodType === type && styles.chipActive]}
+            onPress={() => vm.selectBloodType(type)}>
+            <Text style={vm.bloodType === type ? styles.chipTextActive : styles.chipText}>{type}</Text>
           </Pressable>
         ))}
       </View>
-      {bloodTypeError !== '' && <Text style={styles.error}>{bloodTypeError}</Text>}
+      {vm.bloodTypeError !== '' && <Text style={styles.error}>{vm.bloodTypeError}</Text>}
 
       <Text style={styles.label}>Distance</Text>
       <View style={styles.wrap}>
-        {DISTANCES.map((d) => (
-          <Pressable key={d} style={[styles.chip, maxDistance === d && styles.chipActive]} onPress={() => setMaxDistance(d)}>
-            <Text style={maxDistance === d ? styles.chipTextActive : styles.chipText}>{d} km</Text>
+        {vm.distances.map((d) => (
+          <Pressable key={d} style={[styles.chip, vm.maxDistance === d && styles.chipActive]} onPress={() => vm.selectDistance(d)}>
+            <Text style={vm.maxDistance === d ? styles.chipTextActive : styles.chipText}>{d} km</Text>
           </Pressable>
         ))}
       </View>
 
-      {bloodType && <Text style={styles.result}>{donors.length} donors found</Text>}
+      {vm.selectionError !== '' && <Text style={styles.error}>{vm.selectionError}</Text>}
+
+      {vm.countText !== '' && <Text style={styles.result}>{vm.countText}</Text>}
 
       <FlatList
-        data={donors}
+        data={vm.donors}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ gap: 8 }}
         renderItem={({ item }) => (
@@ -49,7 +49,7 @@ export default function FindDonorsScreen() {
             </View>
           </View>
         )}
-        ListEmptyComponent={bloodType ? <Text style={styles.info}>No donors found. Try a bigger distance.</Text> : undefined}
+        ListEmptyComponent={vm.emptyMessage !== '' ? <Text style={styles.info}>{vm.emptyMessage}</Text> : undefined}
       />
     </View>
   );
