@@ -7,7 +7,7 @@ It is here only so you (and any AI tool you use) know the exact table and column
 
 1. `git switch main` then `git pull` then `npm install`
 2. Put the `.env.local` file (sent on the group) next to `package.json`. Never commit it.
-3. `git switch -c feature/<your-name>-phase2`
+3. `git fetch` then `git switch <your-branch>` (bashar-requests, karim-map, malek-donation or abdulmajid-profile)
 
 ## Who owns what
 
