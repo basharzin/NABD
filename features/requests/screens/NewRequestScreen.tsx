@@ -7,7 +7,7 @@ import { BloodType } from '@/shared/models/types';
 import { useRequestsViewModel } from '@/features/requests/viewmodels/requestsViewModel';
 
 export default function NewRequestScreen() {
-  const { addRequest } = useRequestsViewModel();
+  const { user, addRequest } = useRequestsViewModel();
   const [bloodType, setBloodType] = useState<BloodType>('O+');
   const [hospitalId, setHospitalId] = useState(HOSPITALS[0].id);
   const [units, setUnits] = useState('1');
@@ -18,6 +18,7 @@ export default function NewRequestScreen() {
   function save() {
     addRequest({
       id: Date.now().toString(),
+      requesterId: user.id,
       bloodType,
       units: Number(units),
       hospitalId,

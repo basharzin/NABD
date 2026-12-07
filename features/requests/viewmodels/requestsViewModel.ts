@@ -1,28 +1,7 @@
-import { useState } from 'react';
-import { HOSPITALS } from '@/shared/models/data';
-import { BloodRequest, BloodType } from '@/shared/models/types';
-import { useApp } from '@/shared/AppContext';
-
-// which patients each donor type can give to
-const CAN_GIVE_TO: Record<BloodType, BloodType[]> = {
-  'O-': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
-  'O+': ['O+', 'A+', 'B+', 'AB+'],
-  'A-': ['A-', 'A+', 'AB-', 'AB+'],
-  'A+': ['A+', 'AB+'],
-  'B-': ['B-', 'B+', 'AB-', 'AB+'],
-  'B+': ['B+', 'AB+'],
-  'AB-': ['AB-', 'AB+'],
-  'AB+': ['AB+'],
-};
-
-export function canGiveTo(donor: BloodType, patient: BloodType) {
-  return CAN_GIVE_TO[donor].includes(patient);
-}
-
-export function getHospitalName(id: string) {
-  const hospital = HOSPITALS.find((h) => h.id === id);
-  return hospital ? hospital.name : 'Unknown hospital';
-}
+import { useApp } from "@/shared/AppContext";
+import { Request } from "@/shared/models/types";
+import { canGiveTo } from "@/shared/utils";
+import { useState } from "react";
 
 export function useRequestsViewModel() {
   const { user, requests, setRequests } = useApp();
@@ -32,7 +11,7 @@ export function useRequestsViewModel() {
     ? requests.filter((r) => canGiveTo(user.bloodType, r.bloodType))
     : requests;
 
-  function addRequest(request: BloodRequest) {
+  function addRequest(request: Request) {
     setRequests([request, ...requests]);
   }
 
@@ -40,5 +19,12 @@ export function useRequestsViewModel() {
     return requests.find((r) => r.id === id);
   }
 
-  return { user, shownRequests, onlyMatching, setOnlyMatching, addRequest, getRequest };
+  return {
+    user,
+    shownRequests,
+    onlyMatching,
+    setOnlyMatching,
+    addRequest,
+    getRequest,
+  };
 }

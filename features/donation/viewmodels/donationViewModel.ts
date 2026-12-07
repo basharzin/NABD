@@ -21,6 +21,7 @@ export function useDonationViewModel() {
   function bookAppointment(hospitalId: string, date: string, time: string) {
     const newDonation: Donation = {
       id: Date.now().toString(),
+      donorId: user.id,
       hospitalId,
       date,
       time,

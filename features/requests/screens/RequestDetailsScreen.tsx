@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Colors from '@/shared/Colors';
 import { BLOOD_TYPES } from '@/shared/models/data';
-import { canGiveTo, getHospitalName, useRequestsViewModel } from '@/features/requests/viewmodels/requestsViewModel';
+import { useRequestsViewModel } from '@/features/requests/viewmodels/requestsViewModel';
+import { canGiveTo, getHospitalName } from '@/shared/utils';
 
 export default function RequestDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

@@ -11,7 +11,7 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with Expo Go (SDK 57).
+Scan the QR code with Expo Go (SDK 58).
 
 ## Team
 
@@ -36,6 +36,8 @@ features/
 shared/              code used by every feature (Model)
   models/            types.ts, data.ts
   AppContext.tsx     shared state
+  supabase.ts        the Supabase client (only one for the whole app)
+  utils.ts           canGiveTo, getHospitalName
   Colors.ts
 ```
 
@@ -48,6 +50,12 @@ Expo Router needs every route to be inside app/, so each file there is one line,
 ```ts
 export { default } from '@/features/donation/screens/CanIDonateScreen';
 ```
+
+## Database (Supabase)
+
+See [docs/DATABASE.md](docs/DATABASE.md) for the tables, column names and rules.
+
+To run the app you need a `.env.local` file next to `package.json` (ask Bashar, never commit it). `.env.example` shows the keys it needs.
 
 ## Git workflow
 
