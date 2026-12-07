@@ -2,19 +2,47 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { router } from 'expo-router';
 import Colors from '@/shared/Colors';
 import { useHospitalsViewModel } from '@/features/map/viewmodels/hospitalsViewModel';
+import HospitalMap from '@/features/map/components/HospitalMap';
 
 export default function HospitalsMapScreen() {
   const vm = useHospitalsViewModel();
+  const selected = vm.selectedHospital;
 
   return (
     <View style={styles.screen}>
       <TextInput style={styles.input} placeholder="Search hospitals" value={vm.search} onChangeText={vm.setSearch} />
 
-      {/* the real Google Map replaces this box in the next step */}
-      <View style={styles.map}>
-        <Text style={styles.mapText}>Map</Text>
-        <Text style={styles.mapSmall}>{vm.hospitals.length} hospitals</Text>
-      </View>
+      {/* The map is shown after the hospitals have loaded, because its first view
+          is worked out from their positions. The same filters apply to the markers and the list. */}
+      {vm.loading ? (
+        <View style={styles.mapPlaceholder} />
+      ) : (
+        <HospitalMap
+          hospitals={vm.hospitals}
+          showUserLocation={vm.locationStatus === 'ready'}
+          selectedHospitalId={selected ? selected.id : null}
+          onSelectHospital={vm.selectHospital}
+        />
+      )}
+
+      {/* the hospital chosen on the map */}
+      {selected && (
+        <View style={styles.selectedCard}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{selected.name}</Text>
+            <Text style={styles.info}>
+              {selected.area}
+              {selected.distance !== null ? ` - ${selected.distance} km` : ''}
+            </Text>
+          </View>
+          <Pressable style={styles.detailsButton} onPress={() => router.push(`/hospital/${selected.id}`)}>
+            <Text style={styles.smallButtonText}>View details</Text>
+          </Pressable>
+          <Pressable onPress={vm.clearSelectedHospital} hitSlop={10}>
+            <Text style={styles.close}>✕</Text>
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.row}>
         <Pressable style={styles.smallButton} onPress={() => vm.setOnlyBloodBanks(!vm.onlyBloodBanks)}>
@@ -88,9 +116,10 @@ const styles = StyleSheet.create({
   error: { color: Colors.primary },
   errorBox: { gap: 10, marginTop: 10 },
   notice: { color: Colors.orange },
-  map: { height: 150, backgroundColor: '#E6ECF0', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  mapText: { fontSize: 18, fontWeight: 'bold', color: Colors.grey },
-  mapSmall: { color: Colors.grey },
+  mapPlaceholder: { height: 200, backgroundColor: '#E6ECF0', borderRadius: 12 },
+  selectedCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: Colors.white, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Colors.primary },
+  detailsButton: { backgroundColor: Colors.lightRed, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 },
+  close: { color: Colors.grey, fontSize: 16 },
   row: { flexDirection: 'row', gap: 8 },
   smallButton: { flex: 1, backgroundColor: Colors.lightRed, padding: 10, borderRadius: 10, alignItems: 'center' },
   smallButtonText: { color: Colors.primary, fontWeight: '600' },

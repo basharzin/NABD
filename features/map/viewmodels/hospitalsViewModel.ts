@@ -90,6 +90,34 @@ export function sortHospitals(list: HospitalItem[]): HospitalItem[] {
   });
 }
 
+// ---------- Map helpers (used by components/HospitalMap.tsx) ----------
+
+// Keeps only the items that can be drawn on a map (valid latitude and longitude).
+export function hospitalsWithValidCoordinates<T extends Position>(list: T[]): T[] {
+  return list.filter((h) => isValidCoordinate(h.latitude, h.longitude));
+}
+
+// The part of the map to show first, so that every point is visible.
+// latitudeDelta / longitudeDelta = how many degrees of the map fit on the screen (the zoom).
+export function mapRegionFor(points: Position[]) {
+  if (points.length === 0) {
+    // no points: show Cairo
+    return { latitude: 30.0444, longitude: 31.2357, latitudeDelta: 0.3, longitudeDelta: 0.3 };
+  }
+  const lats = points.map((p) => p.latitude);
+  const lons = points.map((p) => p.longitude);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLon = Math.min(...lons);
+  const maxLon = Math.max(...lons);
+  return {
+    latitude: (minLat + maxLat) / 2, // centre of all the points
+    longitude: (minLon + maxLon) / 2,
+    latitudeDelta: Math.max((maxLat - minLat) * 1.4, 0.02), // 1.4 = a little margin; 0.02 = not too zoomed in
+    longitudeDelta: Math.max((maxLon - minLon) * 1.4, 0.02),
+  };
+}
+
 // ---------- Device location (expo-location) ----------
 
 // What we know about the user's location, shown to the user as a message.
@@ -189,6 +217,7 @@ export function useHospitalsViewModel() {
   const [userPosition, setUserPosition] = useState<Position | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>('loading');
   const [canAskAgain, setCanAskAgain] = useState(true);
+  const [selectedHospitalId, setSelectedHospitalId] = useState<string | null>(null);
 
   async function loadHospitals() {
     setLoading(true);
@@ -268,6 +297,8 @@ export function useHospitalsViewModel() {
 
   // distance is null for every hospital until we have the user's position
   const hospitals = sortHospitals(filterHospitals(addDistances(rows, userPosition), search, onlyBloodBanks));
+  // the hospital chosen on the map (null if none, or if the filters now hide it)
+  const selectedHospital = hospitals.find((h) => h.id === selectedHospitalId) ?? null;
   const hasSearch = normalizeSearch(search) !== '';
   const emptyMessage = hospitalsEmptyMessage(search, onlyBloodBanks);
 
@@ -283,6 +314,9 @@ export function useHospitalsViewModel() {
     retryLocation: loadLocation,
     showOpenSettings: locationStatus === 'denied' && !canAskAgain,
     openLocationSettings,
+    selectedHospital,
+    selectHospital: (id: string) => setSelectedHospitalId(id),
+    clearSelectedHospital: () => setSelectedHospitalId(null),
     search,
     setSearch,
     hasSearch,
