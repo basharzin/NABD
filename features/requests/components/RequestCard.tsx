@@ -1,19 +1,25 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import Colors from '@/shared/Colors';
-import { BloodRequest } from '@/shared/models/types';
-import { getHospitalName } from '@/features/requests/viewmodels/requestsViewModel';
+import { getHospitalName } from "@/shared/utils";
+import Colors from "@/shared/Colors";
+import { Request } from "@/shared/models/types";
+import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-export default function RequestCard({ request }: { request: BloodRequest }) {
+export default function RequestCard({ request }: { request: Request }) {
   return (
-    <Pressable style={styles.card} onPress={() => router.push(`/request/${request.id}`)}>
+    <Pressable
+      style={styles.card}
+      onPress={() => router.push(`/request/${request.id}`)}
+    >
       <View style={styles.circle}>
         <Text style={styles.bloodType}>{request.bloodType}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.hospital}>{getHospitalName(request.hospitalId)}</Text>
+        <Text style={styles.hospital}>
+          {getHospitalName(request.hospitalId)}
+        </Text>
         <Text style={styles.info}>
-          {request.units} {request.units === 1 ? 'unit' : 'units'} - {request.date}
+          {request.units} {request.units === 1 ? "unit" : "units"} -{" "}
+          {request.date}
         </Text>
       </View>
       {request.urgent && <Text style={styles.urgent}>Urgent</Text>}
@@ -23,8 +29,8 @@ export default function RequestCard({ request }: { request: BloodRequest }) {
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     backgroundColor: Colors.white,
     padding: 14,
@@ -37,11 +43,11 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     backgroundColor: Colors.lightRed,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  bloodType: { fontSize: 18, fontWeight: 'bold', color: Colors.primary },
-  hospital: { fontSize: 16, fontWeight: '600', color: Colors.text },
+  bloodType: { fontSize: 18, fontWeight: "bold", color: Colors.primary },
+  hospital: { fontSize: 16, fontWeight: "600", color: Colors.text },
   info: { fontSize: 13, color: Colors.grey, marginTop: 2 },
-  urgent: { color: Colors.orange, fontWeight: 'bold', fontSize: 12 },
+  urgent: { color: Colors.orange, fontWeight: "bold", fontSize: 12 },
 });

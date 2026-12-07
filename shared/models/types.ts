@@ -1,6 +1,6 @@
-export type BloodType = 'O-' | 'O+' | 'A-' | 'A+' | 'B-' | 'B+' | 'AB-' | 'AB+';
+export type BloodType = "O-" | "O+" | "A-" | "A+" | "B-" | "B+" | "AB-" | "AB+";
 
-export type BloodRequest = {
+export type Request = {
   id: string;
   bloodType: BloodType;
   units: number;
@@ -9,6 +9,7 @@ export type BloodRequest = {
   urgent: boolean;
   note: string;
   date: string;
+  requesterId: string;
 };
 
 export type Hospital = {
@@ -17,6 +18,8 @@ export type Hospital = {
   area: string;
   phone: string;
   hours: string;
+  latitude: number;
+  longitude: number;
   distance: number;
   hasBloodBank: boolean;
   lowStock: BloodType[];
@@ -33,10 +36,11 @@ export type Donor = {
 
 export type Donation = {
   id: string;
+  donorId: string;
   hospitalId: string;
   date: string;
   time: string;
-  status: 'Completed' | 'Booked';
+  status: "Completed" | "Booked";
 };
 
 export type Notification = {
@@ -46,10 +50,13 @@ export type Notification = {
   date: string;
   read: boolean;
   requestId?: string;
+  bloodType?: BloodType;
 };
 
 export type User = {
+  id: string;
   name: string;
+  email: string;
   phone: string;
   area: string;
   bloodType: BloodType;

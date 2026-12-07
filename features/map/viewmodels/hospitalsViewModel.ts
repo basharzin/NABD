@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DONORS, HOSPITALS } from '@/shared/models/data';
 import { BloodType } from '@/shared/models/types';
-import { canGiveTo } from '@/features/requests/viewmodels/requestsViewModel';
+import { canGiveTo } from '@/shared/utils';
 
 export function useHospitalsViewModel() {
   const [search, setSearch] = useState('');
