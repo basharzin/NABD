@@ -2,7 +2,7 @@ import HospitalMap from "@/features/map/components/HospitalMap";
 import { useRequestsViewModel } from "@/features/requests/viewmodels/requestsViewModel";
 import Colors from "@/shared/Colors";
 import { BLOOD_TYPES, HOSPITALS } from "@/shared/models/data";
-import { canGiveTo, getHospitalName } from "@/shared/utils";
+import { canGiveTo, getHospitalName, isRequestOpen, requestTimeText, unitsLeft } from "@/shared/utils";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Linking,
@@ -28,6 +28,10 @@ export default function RequestDetailsScreen() {
   const iCanHelp = canGiveTo(user.bloodType, request.bloodType);
 
   const hospital = HOSPITALS.find((h) => h.id === request.hospitalId);
+
+  // a donor can book for this request if the blood type matches,
+  // the request is still open, and it is not their own request
+  const canBookForRequest = iCanHelp && isRequestOpen(request) && request.requesterId !== user.id;
 
   async function shareRequest() {
     try {
@@ -62,7 +66,10 @@ export default function RequestDetailsScreen() {
         <Text style={styles.hospital}>
           {getHospitalName(request.hospitalId)}
         </Text>
-        <Text style={styles.text}>Units needed: {request.units}</Text>
+        <Text style={styles.text}>
+          Units still needed: {unitsLeft(request)} of {request.units}
+        </Text>
+        <Text style={[styles.text, request.urgent && styles.urgentText]}>{requestTimeText(request)}</Text>
         <Text style={styles.text}>Contact: {request.phone}</Text>
         <Text style={styles.text}>Posted: {request.date}</Text>
         {request.note !== "" && (
@@ -72,6 +79,15 @@ export default function RequestDetailsScreen() {
 
       {hospital ? (
         <HospitalMap hospitals={[hospital]} selectedHospitalId={hospital.id} height={150} interactive={false} />
+      ) : null}
+
+      {canBookForRequest ? (
+        <Pressable
+          style={styles.button}
+          onPress={() => router.push({ pathname: "/book", params: { requestId: request.id } })}
+        >
+          <Text style={styles.buttonText}>Book donation for this request</Text>
+        </Pressable>
       ) : null}
 
       <Pressable style={styles.button} onPress={openDirections}>
@@ -119,6 +135,7 @@ const styles = StyleSheet.create({
   },
   bloodType: { fontSize: 40, fontWeight: "bold", color: Colors.primary },
   urgent: { color: Colors.orange, fontWeight: "bold" },
+  urgentText: { color: Colors.orange, fontWeight: "600" },
   hospital: { fontSize: 18, fontWeight: "600", color: Colors.text },
   text: { fontSize: 15, color: Colors.text },
   button: {

@@ -68,7 +68,9 @@ create table donations (
   "hospitalId" text not null references hospitals(id),
   date date not null,
   time text not null,
-  status text default 'Booked'
+  status text default 'Booked',
+  units int not null default 1 check (units between 1 and 10),
+  "requestId" uuid references requests(id) on delete set null   -- null = normal donation
 );
 
 create table notifications (
@@ -82,6 +84,23 @@ create table notifications (
 ```
 
 Dates are strings like `"2026-12-07"`. `id` columns marked "auto" are made by the database: do not send an `id` when you insert.
+
+## How a donation for a request works
+
+1. A donor opens a request and presses "Book donation for this request". They choose a day and a half-hour time. Only the half hours between now and the time the request closes are shown, and a half hour disappears as soon as it passes (the screen checks the time every minute). The booking is saved in `donations` with the `requestId` and the units the donor chose.
+2. A donor can only have one `Booked` appointment at a time.
+3. After the appointment time has passed, the donor presses "I donated" in My Donations. The donation becomes `Completed` and `profiles.lastDonation` is set to its date (the 90 days start).
+4. Before that, the donor can press Cancel. The booking row is deleted, so they can book again.
+5. A request is shown until its completed donations reach its units, or until its time is over: 9 hours for an urgent request, 3 days for a normal one (see `shared/utils.ts`).
+
+Everyone logged in can read donations that have a `requestId` (to count the units). Donations without a `requestId` are only visible to their donor.
+
+Cancel needs this policy (a user can only delete their own donations):
+
+```sql
+create policy "users delete their own donations" on donations
+  for delete to authenticated using (auth.uid() = "donorId");
+```
 
 ## Rules
 

@@ -1,4 +1,4 @@
-import { getHospitalName } from "@/shared/utils";
+import { getHospitalName, requestTimeText, unitsLeft } from "@/shared/utils";
 import Colors from "@/shared/Colors";
 import { Request } from "@/shared/models/types";
 import { router } from "expo-router";
@@ -18,9 +18,9 @@ export default function RequestCard({ request }: { request: Request }) {
           {getHospitalName(request.hospitalId)}
         </Text>
         <Text style={styles.info}>
-          {request.units} {request.units === 1 ? "unit" : "units"} -{" "}
-          {request.date}
+          {unitsLeft(request)} of {request.units} {request.units === 1 ? "unit" : "units"} still needed
         </Text>
+        <Text style={[styles.info, request.urgent && styles.urgentTime]}>{requestTimeText(request)}</Text>
       </View>
       {request.urgent && <Text style={styles.urgent}>Urgent</Text>}
     </Pressable>
@@ -50,4 +50,5 @@ const styles = StyleSheet.create({
   hospital: { fontSize: 16, fontWeight: "600", color: Colors.text },
   info: { fontSize: 13, color: Colors.grey, marginTop: 2 },
   urgent: { color: Colors.orange, fontWeight: "bold", fontSize: 12 },
+  urgentTime: { color: Colors.orange },
 });

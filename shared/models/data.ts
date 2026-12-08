@@ -206,6 +206,7 @@ export const DONATIONS: Donation[] = [
     date: "2026-09-01",
     time: "10:00",
     status: "Completed",
+    units: 1,
   },
   {
     id: "dn2",
@@ -214,6 +215,7 @@ export const DONATIONS: Donation[] = [
     date: "2026-05-18",
     time: "12:00",
     status: "Completed",
+    units: 1,
   },
   {
     id: "dn3",
@@ -222,6 +224,7 @@ export const DONATIONS: Donation[] = [
     date: "2026-02-03",
     time: "09:00",
     status: "Completed",
+    units: 1,
   },
 ];
 
