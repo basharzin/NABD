@@ -1,10 +1,14 @@
 import { DONATIONS, NOTIFICATIONS, REQUESTS, USER } from "@/shared/models/data";
 import { Donation, Notification, Request, User } from "@/shared/models/types";
-import { createContext, PropsWithChildren, useContext, useState } from "react";
+import { supabase } from "@/shared/supabase";
+import { Session, User as AuthUser } from "@supabase/supabase-js";
+import { createContext, PropsWithChildren, useContext, useEffect, useState } from "react";
 
 type AppValue = {
   user: User;
   setUser: (user: User) => void;
+  session: Session | null;
+  loading: boolean;
   requests: Request[];
   setRequests: (requests: Request[]) => void;
   donations: Donation[];
@@ -16,17 +20,81 @@ type AppValue = {
 const AppContext = createContext<AppValue | null>(null);
 
 export function AppProvider({ children }: PropsWithChildren) {
+  // USER is the temporary user. It is used until someone logs in,
+  // so the other screens keep working before login is finished.
   const [user, setUser] = useState<User>(USER);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
   const [requests, setRequests] = useState<Request[]>(REQUESTS);
   const [donations, setDonations] = useState<Donation[]>(DONATIONS);
   const [notifications, setNotifications] =
     useState<Notification[]>(NOTIFICATIONS);
+
+  // get the logged in user's row from the profiles table (id = Auth id)
+  async function loadProfile(authUser: AuthUser) {
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", authUser.id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+
+      if (data) {
+        setUser({
+          id: data.id,
+          name: data.name,
+          email: data.email,
+          phone: data.phone ?? "",
+          area: data.area ?? "",
+          bloodType: data.bloodType,
+          lastDonation: data.lastDonation ?? "",
+        });
+      } else {
+        // logged in but no profile row yet: keep the real id and email
+        setUser({ ...USER, id: authUser.id, email: authUser.email ?? "" });
+      }
+    } catch (e) {
+      console.warn("Could not load profile:", e);
+      setUser({ ...USER, id: authUser.id, email: authUser.email ?? "" });
+    }
+  }
+
+  useEffect(() => {
+    // 1. when the app starts, check if a session is already saved
+    supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        setSession(data.session);
+        if (data.session) {
+          await loadProfile(data.session.user);
+        }
+      })
+      .catch((e) => console.warn("Could not check session:", e))
+      .finally(() => setLoading(false));
+
+    // 2. listen for log in / log out
+    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+      if (newSession) {
+        // setTimeout: Supabase says not to call supabase inside this callback directly
+        setTimeout(() => loadProfile(newSession.user), 0);
+      } else {
+        setUser(USER);
+      }
+    });
+
+    // stop listening when the app closes
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   return (
     <AppContext.Provider
       value={{
         user,
         setUser,
+        session,
+        loading,
         requests,
         setRequests,
         donations,
