@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Colors from '@/shared/Colors';
-import { HOSPITALS, TIMES } from '@/shared/models/data';
+import { TIMES } from '@/shared/models/data';
 import { Request } from '@/shared/models/types';
 import { getHospitalName, getRequestDeadline, isRequestOpen, requestTimeText, toDateString, unitsLeft } from '@/shared/utils';
 import {
@@ -10,8 +10,6 @@ import {
   getRequestSlots,
   useDonationViewModel,
 } from '@/features/donation/viewmodels/donationViewModel';
-
-const BLOOD_BANKS = HOSPITALS.filter((h) => h.hasBloodBank);
 
 // the days the donor can choose from
 function getDayOptions(request: Request | undefined, now: Date): string[] {
@@ -47,13 +45,24 @@ function getTimeOptions(day: string, request: Request | undefined, now: Date): s
 
 export default function BookAppointmentScreen() {
   const { requestId } = useLocalSearchParams<{ requestId?: string }>();
-  const { user, canDonate, nextDate, activeBooking, loadDonations, bookAppointment, getRequest } =
-    useDonationViewModel();
+  const {
+    user,
+    canDonate,
+    nextDate,
+    activeBooking,
+    bloodBanks,
+    loadBloodBanks,
+    loadDonations,
+    bookAppointment,
+    getRequest,
+  } = useDonationViewModel();
   const request = requestId ? getRequest(requestId) : undefined;
 
-  // load this user's donations, to know if they already have a booked appointment
+  // load this user's donations, to know if they already have a booked appointment,
+  // and the blood banks from Supabase
   useEffect(() => {
     loadDonations();
+    loadBloodBanks();
   }, [user.id]);
 
   // the current time. it is updated every minute, so a half hour that has passed
@@ -64,7 +73,7 @@ export default function BookAppointmentScreen() {
     return () => clearInterval(timer); // stop the timer when the screen closes
   }, []);
 
-  const [hospitalId, setHospitalId] = useState(request ? request.hospitalId : BLOOD_BANKS[0].id);
+  const [hospitalId, setHospitalId] = useState(request ? request.hospitalId : bloodBanks[0].id);
   const [day, setDay] = useState('');
   const [time, setTime] = useState('');
   const [units, setUnits] = useState(1);
@@ -160,7 +169,7 @@ export default function BookAppointmentScreen() {
         <>
           <Text style={styles.label}>Blood bank</Text>
           <View style={styles.wrap}>
-            {BLOOD_BANKS.map((h) => (
+            {bloodBanks.map((h) => (
               <Pressable
                 key={h.id}
                 style={[styles.chip, hospitalId === h.id && styles.chipActive]}

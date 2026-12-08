@@ -1,4 +1,4 @@
-import { Donation } from "@/shared/models/types";
+import { Donation, Hospital } from "@/shared/models/types";
 import { supabase } from "@/shared/supabase";
 
 // get the donations of one donor, newest first
@@ -57,4 +57,11 @@ export async function getActiveBooking(userId: string): Promise<Donation | null>
 export async function cancelDonation(id: string): Promise<void> {
   const { error } = await supabase.from("donations").delete().eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+// the hospitals that have a blood bank, from the "hospitals" table
+export async function getBloodBanks(): Promise<Hospital[]> {
+  const { data, error } = await supabase.from("hospitals").select("*").eq("hasBloodBank", true).order("name");
+  if (error) throw new Error(error.message);
+  return data as Hospital[];
 }
