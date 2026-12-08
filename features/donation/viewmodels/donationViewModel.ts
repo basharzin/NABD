@@ -1,209 +1,188 @@
-import { bookDonation, getMyDonations } from '@/features/donation/api';
+import { useState } from 'react';
+import {
+  bookDonation,
+  cancelDonation,
+  completeDonation,
+  getActiveBooking,
+  getMyDonations,
+  saveLastDonation,
+} from '@/features/donation/api';
 import { useApp } from '@/shared/AppContext';
 import { Donation } from '@/shared/models/types';
-import { useCallback, useState } from 'react';
 
 export const DAYS_BETWEEN_DONATIONS = 90;
 
 const ONE_DAY = 1000 * 60 * 60 * 24;
 
-// first-time: no previous donation recorded
-// eligible: the waiting period is over
-// waiting: still inside the 90 days
-// invalid: lastDonation is malformed or in the future, so booking is blocked
-export type EligibilityStatus = 'first-time' | 'eligible' | 'waiting' | 'invalid';
+// number of days from a "YYYY-MM-DD" date until today
+export function daysSince(date: string, today: Date = new Date()): number {
+  return Math.floor((today.getTime() - new Date(date).getTime()) / ONE_DAY);
+}
 
-export type Eligibility = {
-  status: EligibilityStatus;
-  canDonate: boolean;
-  hasDonated: boolean;
-  days: number; // days since the last donation
-  daysLeft: number; // days until the next allowed date
-  nextDate: Date | null; // first day the user may donate again
-  message: string;
-};
-
-// "YYYY-MM-DD" -> local date at midnight, or null if it is not a real date
-export function parseLocalDate(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  // reject dates like 2026-02-30 that JavaScript would roll over to March
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return null;
+// the 90-day rule. lastDonation is "" when the user has never donated.
+export function getEligibility(lastDonation: string, today: Date = new Date()) {
+  if (lastDonation === '') {
+    return { canDonate: true, days: 0, daysLeft: 0, nextDate: null as Date | null };
   }
-  return date;
+  const days = daysSince(lastDonation, today);
+  const daysLeft = Math.max(0, DAYS_BETWEEN_DONATIONS - days);
+  const nextDate = new Date(lastDonation);
+  nextDate.setDate(nextDate.getDate() + DAYS_BETWEEN_DONATIONS);
+  return { canDonate: daysLeft === 0, days, daysLeft, nextDate: nextDate as Date | null };
 }
 
-// today's local date at midnight
-export function startOfToday(now: Date = new Date()): Date {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+// the exact date and time of an appointment
+export function appointmentTime(donation: Donation): Date {
+  return new Date(`${donation.date}T${donation.time}:00`);
 }
 
-// add whole calendar days to a date
-export function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
+// "I donated" can only be pressed once the appointment time has come,
+// and only if 90 days had passed since the last donation on that day
+export function canMarkAsDonated(donation: Donation, lastDonation: string, now: Date = new Date()): boolean {
+  if (donation.status !== 'Booked') return false;
+  if (appointmentTime(donation) > now) return false;
+  return getEligibility(lastDonation, new Date(donation.date)).canDonate;
 }
 
-// number of calendar days from one date to another (negative if "to" is earlier)
-// uses only year/month/day, so time of day and daylight saving time do not matter
-export function calendarDaysBetween(from: Date, to: Date): number {
-  const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
-  const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
-  return Math.round((toDay - fromDay) / ONE_DAY);
-}
+// every half hour of the day: "00:00", "00:30", "01:00" ... "23:30"
+export const HALF_HOURS = Array.from({ length: 48 }, (_, i) => {
+  const hour = String(Math.floor(i / 2)).padStart(2, '0');
+  const minute = i % 2 === 0 ? '00' : '30';
+  return `${hour}:${minute}`;
+});
 
-// "1 day" / "5 days"
-export function formatDays(count: number): string {
-  return `${count} ${count === 1 ? 'day' : 'days'}`;
-}
-
-// the whole 90-day rule in one pure function
-export function getEligibility(lastDonation: string, today: Date = startOfToday()): Eligibility {
-  if (lastDonation.trim() === '') {
-    return {
-      status: 'first-time',
-      canDonate: true,
-      hasDonated: false,
-      days: 0,
-      daysLeft: 0,
-      nextDate: null,
-      message: 'You have no previous donation, so you can donate.',
-    };
-  }
-
-  const last = parseLocalDate(lastDonation.trim());
-  const days = last ? calendarDaysBetween(last, today) : 0;
-
-  // malformed or future date: a data problem, so do not allow booking
-  if (!last || days < 0) {
-    return {
-      status: 'invalid',
-      canDonate: false,
-      hasDonated: true,
-      days: 0,
-      daysLeft: 0,
-      nextDate: null,
-      message: 'Your last donation date is not valid. Please correct it in your profile before booking.',
-    };
-  }
-
-  // nextDate, daysLeft and canDonate all come from the same calculation
-  const nextDate = addDays(last, DAYS_BETWEEN_DONATIONS);
-  const daysLeft = Math.max(0, calendarDaysBetween(today, nextDate));
-  const canDonate = daysLeft === 0;
-
-  return {
-    status: canDonate ? 'eligible' : 'waiting',
-    canDonate,
-    hasDonated: true,
-    days,
-    daysLeft,
-    nextDate,
-    message: canDonate
-      ? 'You can donate.'
-      : `You can donate again in ${formatDays(daysLeft)}, on ${nextDate.toDateString()}.`,
-  };
-}
-
-// kept for compatibility: days since a "YYYY-MM-DD" date (0 if empty, invalid or in the future)
-export function daysSince(date: string, today: Date = startOfToday()): number {
-  const last = parseLocalDate(date.trim());
-  return last ? Math.max(0, calendarDaysBetween(last, today)) : 0;
-}
-
-// newest first by date, then by time ("YYYY-MM-DD" and "HH:MM" sort correctly as text)
-export function sortNewestFirst(list: Donation[]): Donation[] {
-  return [...list].sort((a, b) => {
-    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-    if (a.time !== b.time) return a.time < b.time ? 1 : -1;
-    return 0;
+// the half hours a donor can still choose on a day for a request:
+// after now, and not after the request closes
+export function getRequestSlots(day: string, deadline: Date, now: Date = new Date()): string[] {
+  return HALF_HOURS.filter((time) => {
+    const slot = new Date(`${day}T${time}:00`);
+    return slot > now && slot <= deadline;
   });
 }
 
-// only the current user's donations (hides the sample data and other users' rows)
-export function donationsOfUser(list: Donation[], userId: string): Donation[] {
-  if (!userId) return [];
-  return sortNewestFirst(list.filter((d) => d.donorId === userId));
+// checks the time the donor chose for a request booking.
+// returns an error message, or "" when the time is OK.
+export function checkBookingTime(day: string, time: string, deadline: Date, now: Date = new Date()): string {
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) {
+    return 'Please write the time as HH:MM, for example 14:30.';
+  }
+  const chosen = new Date(`${day}T${time}:00`);
+  if (chosen <= now) {
+    return 'This time has already passed. Please choose a later time.';
+  }
+  if (chosen > deadline) {
+    return `The request closes on ${deadline.toDateString()} at ${deadline.toTimeString().slice(0, 5)}. Please choose an earlier time.`;
+  }
+  return '';
 }
 
 export function useDonationViewModel() {
-  const { user, donations, setDonations } = useApp();
+  const { user, setUser, donations, setDonations, requests, setRequests } = useApp();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // the list the screens show: this user's donations, newest first
-  const myDonations = donationsOfUser(donations, user.id);
+  const { canDonate, days, daysLeft, nextDate } = getEligibility(user.lastDonation);
 
-  // load the logged-in user's donations from Supabase
-  const loadDonations = useCallback(async () => {
-    // the profile is not loaded yet, so there is no user id to ask for
-    if (!user.id) return;
+  // only this user's donations
+  const myDonations = donations.filter((d) => d.donorId === user.id);
+  // a donor can only have one booked appointment at a time
+  const activeBooking = myDonations.find((d) => d.status === 'Booked');
 
+  async function loadDonations() {
+    if (!user.id) return; // the profile is not loaded yet
     setLoading(true);
     setError('');
     try {
       const data = await getMyDonations(user.id);
       setDonations(data);
     } catch (e) {
-      console.warn('Could not load donations:', e);
       setError('Could not load your donations. Check your internet and try again.');
     } finally {
       setLoading(false);
     }
-  }, [user.id, setDonations]);
+  }
 
-  const { status, canDonate, hasDonated, days, daysLeft, nextDate, message } = getEligibility(
-    user.lastDonation,
-  );
-
-  const [saving, setSaving] = useState(false);
-
-  // save a new appointment in Supabase.
-  // returns '' when it worked, or a message to show the user when it did not.
-  async function bookAppointment(hospitalId: string, date: string, time: string): Promise<string> {
-    if (!user.id) return 'Your profile is still loading. Please try again in a moment.';
-    if (!canDonate) return message;
-    if (saving) return 'Your appointment is already being saved.';
-
-    setSaving(true);
+  // save a new appointment. requestId is null for a normal donation.
+  async function bookAppointment(
+    hospitalId: string,
+    date: string,
+    time: string,
+    units: number,
+    requestId: string | null,
+  ) {
+    // check Supabase too, in case the list on the phone is not up to date
+    let active: Donation | null;
     try {
-      const saved = await bookDonation({
+      active = await getActiveBooking(user.id);
+    } catch (e) {
+      throw new Error('Could not book your appointment. Check your internet and try again.');
+    }
+    if (active) {
+      throw new Error(`You already have a booked appointment on ${active.date}. Donate first, then book again.`);
+    }
+
+    let saved: Donation;
+    try {
+      saved = await bookDonation({
         donorId: user.id,
         hospitalId,
         date,
         time,
         status: 'Booked',
+        units,
+        requestId,
       });
-      setDonations([saved, ...donations]);
-      return '';
     } catch (e) {
-      console.warn('Could not book appointment:', e);
-      return 'Could not book your appointment. Check your internet and try again.';
-    } finally {
-      setSaving(false);
+      throw new Error('Could not book your appointment. Check your internet and try again.');
     }
+    setDonations([saved, ...donations]);
+  }
+
+  // the donor pressed "I donated"
+  async function markAsDonated(donation: Donation) {
+    if (!canMarkAsDonated(donation, user.lastDonation)) {
+      throw new Error('This appointment cannot be marked as donated.');
+    }
+    await completeDonation(donation.id);
+    await saveLastDonation(user.id, donation.date);
+
+    setDonations(donations.map((d) => (d.id === donation.id ? { ...d, status: 'Completed' } : d)));
+    // the 90 days start from this date
+    setUser({ ...user, lastDonation: donation.date });
+    // the request now needs fewer units
+    if (donation.requestId) {
+      setRequests(
+        requests.map((r) =>
+          r.id === donation.requestId ? { ...r, unitsDonated: (r.unitsDonated ?? 0) + donation.units } : r,
+        ),
+      );
+    }
+  }
+
+  // the donor cancelled: delete the appointment, so they can book again
+  async function cancelBooking(donation: Donation) {
+    await cancelDonation(donation.id);
+    setDonations(donations.filter((d) => d.id !== donation.id));
+  }
+
+  function getRequest(id: string) {
+    return requests.find((r) => r.id === id);
   }
 
   return {
     user,
     donations: myDonations,
+    activeBooking,
     loading,
     error,
     loadDonations,
-    status,
-    hasDonated,
-    days,
     canDonate,
+    days,
     daysLeft,
     nextDate,
-    message,
-    saving,
     bookAppointment,
+    markAsDonated,
+    cancelBooking,
+    getRequest,
   };
 }

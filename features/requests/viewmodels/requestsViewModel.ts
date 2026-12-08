@@ -1,11 +1,12 @@
 import {
   createRequest,
+  getDonatedUnits,
   getRequests,
   notifyDonors,
 } from "@/features/requests/api";
 import { useApp } from "@/shared/AppContext";
 import { Request } from "@/shared/models/types";
-import { canGiveTo } from "@/shared/utils";
+import { canGiveTo, isRequestOpen } from "@/shared/utils";
 import { useState } from "react";
 
 export function useRequestsViewModel() {
@@ -14,16 +15,20 @@ export function useRequestsViewModel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // hide requests that have all their units or whose time is over
+  const openRequests = requests.filter((r) => isRequestOpen(r));
   const shownRequests = onlyMatching
-    ? requests.filter((r) => canGiveTo(user.bloodType, r.bloodType))
-    : requests;
+    ? openRequests.filter((r) => canGiveTo(user.bloodType, r.bloodType))
+    : openRequests;
 
   async function loadRequests() {
     setLoading(true);
     setError("");
     try {
       const data = await getRequests();
-      setRequests(data);
+      const donated = await getDonatedUnits();
+      // add the donated units to each request
+      setRequests(data.map((r) => ({ ...r, unitsDonated: donated[r.id] ?? 0 })));
     } catch (e) {
       setError("Could not load requests. Check your internet and try again.");
     } finally {
@@ -33,7 +38,7 @@ export function useRequestsViewModel() {
 
   async function addRequest(request: Omit<Request, "id" | "requesterId">) {
     const saved = await createRequest({ ...request, requesterId: user.id });
-    setRequests([saved, ...requests]);
+    setRequests([{ ...saved, unitsDonated: 0 }, ...requests]);
 
     // the request is already saved, so if the notification fails we only log it
     try {

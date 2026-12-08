@@ -10,6 +10,8 @@ export type Request = {
   note: string;
   date: string;
   requesterId: string;
+  created_at?: string; // set by the database when the request is posted
+  unitsDonated?: number; // worked out in the app from the completed donations
 };
 
 export type Hospital = {
@@ -41,6 +43,8 @@ export type Donation = {
   date: string;
   time: string;
   status: "Completed" | "Booked";
+  units: number; // how many units the donor gives
+  requestId?: string | null; // the request this donation is for, or null for a normal donation
 };
 
 export type Notification = {

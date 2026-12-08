@@ -8,7 +8,7 @@ export async function getMyDonations(userId: string): Promise<Donation[]> {
     .select("*")
     .eq("donorId", userId)
     .order("date", { ascending: false });
-  if (error) throw new Error(`Could not load donations: ${error.message}`);
+  if (error) throw new Error(error.message);
   return data as Donation[];
 }
 
@@ -19,6 +19,42 @@ export async function bookDonation(donation: Omit<Donation, "id">): Promise<Dona
     .insert(donation)
     .select()
     .single();
-  if (error) throw new Error(`Could not book the appointment: ${error.message}`);
+  if (error) throw new Error(error.message);
   return data as Donation;
+}
+
+// the donor gave blood: mark the appointment as completed
+export async function completeDonation(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("donations")
+    .update({ status: "Completed" })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// save the date of the last donation in the donor's profile (starts the 90 days)
+export async function saveLastDonation(userId: string, date: string): Promise<void> {
+  const { error } = await supabase
+    .from("profiles")
+    .update({ lastDonation: date })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+// the donor's appointment that is still booked (not donated yet), or null
+export async function getActiveBooking(userId: string): Promise<Donation | null> {
+  const { data, error } = await supabase
+    .from("donations")
+    .select("*")
+    .eq("donorId", userId)
+    .eq("status", "Booked")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data.length > 0 ? (data[0] as Donation) : null;
+}
+
+// the donor cancelled the appointment: delete it
+export async function cancelDonation(id: string): Promise<void> {
+  const { error } = await supabase.from("donations").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }

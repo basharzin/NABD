@@ -35,3 +35,19 @@ export async function notifyDonors(request: Request) {
   });
   if (error) throw new Error(error.message);
 }
+
+// how many units were already donated for each request: { requestId: units }
+export async function getDonatedUnits(): Promise<Record<string, number>> {
+  const { data, error } = await supabase
+    .from("donations")
+    .select("requestId, units")
+    .not("requestId", "is", null)
+    .eq("status", "Completed");
+  if (error) throw new Error(error.message);
+
+  const totals: Record<string, number> = {};
+  for (const row of data) {
+    totals[row.requestId] = (totals[row.requestId] ?? 0) + row.units;
+  }
+  return totals;
+}
