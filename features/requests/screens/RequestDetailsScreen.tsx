@@ -1,3 +1,4 @@
+import HospitalMap from "@/features/map/components/HospitalMap";
 import { useRequestsViewModel } from "@/features/requests/viewmodels/requestsViewModel";
 import Colors from "@/shared/Colors";
 import { BLOOD_TYPES, HOSPITALS } from "@/shared/models/data";
@@ -68,6 +69,10 @@ export default function RequestDetailsScreen() {
           <Text style={styles.text}>Note: {request.note}</Text>
         )}
       </View>
+
+      {hospital ? (
+        <HospitalMap hospitals={[hospital]} selectedHospitalId={hospital.id} height={150} interactive={false} />
+      ) : null}
 
       <Pressable style={styles.button} onPress={openDirections}>
         <Text style={styles.buttonText}>Get Directions</Text>
