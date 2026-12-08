@@ -1,53 +1,70 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import Colors from '@/shared/Colors';
-import { getHospital } from '@/features/map/viewmodels/hospitalsViewModel';
+import { useHospitalDetailsViewModel } from '@/features/map/viewmodels/hospitalsViewModel';
 
 export default function HospitalDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const hospital = getHospital(id);
-
-  if (!hospital) {
-    return <Text style={styles.notFound}>Hospital not found</Text>;
-  }
+  const { hospital, loading, error, reload, openDirections, directionsError } = useHospitalDetailsViewModel(id);
 
   return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ title: hospital.name }} />
+    // ScrollView + contentInsetAdjustmentBehavior="automatic": on iOS 26 the screen is drawn
+    // under the top bar, so iOS adds exactly the space needed at the top. It does nothing on Android.
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
+      <Stack.Screen options={{ title: hospital ? hospital.name : 'Hospital Details', headerBackTitle: 'Back' }} />
 
-      <View style={styles.card}>
-        <Text style={styles.name}>{hospital.name}</Text>
-        <Text style={styles.text}>Area: {hospital.area}</Text>
-        <Text style={styles.text}>Distance: {hospital.distance} km</Text>
-        <Text style={styles.text}>Hours: {hospital.hours}</Text>
-        <Text style={styles.text}>Phone: {hospital.phone}</Text>
-        <Text style={styles.text}>Blood bank: {hospital.hasBloodBank ? 'Yes' : 'No'}</Text>
-      </View>
+      {loading ? (
+        <ActivityIndicator color={Colors.primary} style={{ marginTop: 40 }} />
+      ) : error !== '' || !hospital ? (
+        <>
+          <Text style={styles.error}>{error || 'Hospital not found.'}</Text>
+          <Pressable style={styles.secondButton} onPress={reload}>
+            <Text style={styles.secondButtonText}>Try again</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <View style={styles.card}>
+            <Text style={styles.name}>{hospital.name}</Text>
+            <Text style={styles.text}>Area: {hospital.area}</Text>
+            {hospital.distance !== null && <Text style={styles.text}>Distance: {hospital.distance} km</Text>}
+            <Text style={styles.text}>Hours: {hospital.hours}</Text>
+            <Text style={styles.text}>Phone: {hospital.phone}</Text>
+            <Text style={styles.text}>Blood bank: {hospital.hasBloodBank ? 'Yes' : 'No'}</Text>
+          </View>
 
-      {hospital.hasBloodBank && (
-        <View style={styles.card}>
-          <Text style={styles.subtitle}>Blood needed most</Text>
-          <Text style={styles.text}>
-            {hospital.lowStock.length > 0 ? hospital.lowStock.join(', ') : 'Stock is good for all types'}
-          </Text>
-        </View>
+          {hospital.hasBloodBank && (
+            <View style={styles.card}>
+              <Text style={styles.subtitle}>Blood needed most</Text>
+              <Text style={styles.text}>
+                {hospital.lowStock.length > 0 ? hospital.lowStock.join(', ') : 'Stock is good for all types'}
+              </Text>
+            </View>
+          )}
+
+          <Pressable style={styles.secondButton} onPress={openDirections}>
+            <Text style={styles.secondButtonText}>Directions</Text>
+          </Pressable>
+          {directionsError !== '' && <Text style={styles.error}>{directionsError}</Text>}
+
+          {hospital.hasBloodBank && (
+            <Pressable style={styles.button} onPress={() => router.push('/book')}>
+              <Text style={styles.buttonText}>Book a Donation Here</Text>
+            </Pressable>
+          )}
+          <Pressable style={styles.secondButton} onPress={() => router.push('/new-request')}>
+            <Text style={styles.secondButtonText}>Post a Request</Text>
+          </Pressable>
+        </>
       )}
-
-      {hospital.hasBloodBank && (
-        <Pressable style={styles.button} onPress={() => router.push('/book')}>
-          <Text style={styles.buttonText}>Book a Donation Here</Text>
-        </Pressable>
-      )}
-      <Pressable style={styles.secondButton} onPress={() => router.push('/new-request')}>
-        <Text style={styles.secondButtonText}>Post a Request</Text>
-      </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 16, gap: 12, backgroundColor: Colors.background },
-  notFound: { padding: 20, textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: Colors.background },
+  content: { padding: 16, gap: 12 },
+  error: { color: Colors.primary, textAlign: 'center' },
   card: { backgroundColor: Colors.white, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, gap: 6 },
   name: { fontSize: 20, fontWeight: 'bold', color: Colors.text },
   subtitle: { fontSize: 16, fontWeight: '600', color: Colors.text },
