@@ -1,11 +1,11 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Colors from '@/shared/Colors';
 import { Notification } from '@/shared/models/types';
-import { useProfileViewModel } from '@/features/profile/viewmodels/profileViewModel';
+import { useNotificationsViewModel } from '@/features/profile/viewmodels/profileViewModel';
 
 export default function NotificationsScreen() {
-  const { notifications, markAsRead, markAllAsRead } = useProfileViewModel();
+  const { notifications, loading, error, loadNotifications, markAsRead, markAllAsRead } = useNotificationsViewModel();
 
   function open(item: Notification) {
     markAsRead(item.id);
@@ -20,6 +20,13 @@ export default function NotificationsScreen() {
         <Text style={styles.markAll}>Mark all as read</Text>
       </Pressable>
 
+      {loading && <ActivityIndicator color={Colors.primary} />}
+      {error ? (
+        <Pressable onPress={loadNotifications}>
+          <Text style={styles.error}>{error} Tap to try again.</Text>
+        </Pressable>
+      ) : null}
+
       <FlatList
         data={notifications}
         keyExtractor={(item) => item.id}
@@ -31,7 +38,7 @@ export default function NotificationsScreen() {
             <Text style={styles.date}>{item.date}</Text>
           </Pressable>
         )}
-        ListEmptyComponent={<Text style={styles.date}>No notifications.</Text>}
+        ListEmptyComponent={loading || error ? undefined : <Text style={styles.date}>No notifications.</Text>}
       />
     </View>
   );
@@ -45,4 +52,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: 'bold', color: Colors.text },
   message: { color: Colors.text },
   date: { color: Colors.grey, fontSize: 12 },
+  error: { color: Colors.primary },
 });
