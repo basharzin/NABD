@@ -19,9 +19,9 @@ export default function HospitalsMapScreen() {
       ) : (
         <HospitalMap
           hospitals={vm.hospitals}
-          showUserLocation={vm.locationStatus === 'ready'}
+          userLocation={vm.userPosition}
           selectedHospitalId={selected ? selected.id : null}
-          onSelectHospital={vm.selectHospital}
+          onHospitalSelect={(hospital) => vm.selectHospital(hospital.id)}
         />
       )}
 

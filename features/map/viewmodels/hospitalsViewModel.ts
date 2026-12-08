@@ -309,6 +309,7 @@ export function useHospitalsViewModel() {
     notice,
     reload: loadHospitals,
     locationStatus,
+    userPosition, // the user's position (null if unknown), passed to the map
     locationMessage: locationMessage(locationStatus),
     hasLocationProblem: locationStatus === 'denied' || locationStatus === 'unknown' || locationStatus === 'failed',
     retryLocation: loadLocation,

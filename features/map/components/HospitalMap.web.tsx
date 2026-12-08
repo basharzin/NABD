@@ -1,23 +1,24 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Colors from '@/shared/Colors';
 import { Hospital } from '@/shared/models/types';
-import { hospitalsWithValidCoordinates } from '@/features/map/viewmodels/hospitalsViewModel';
+import { hospitalsWithValidCoordinates, Position } from '@/features/map/viewmodels/hospitalsViewModel';
 
 // Web version of HospitalMap. Expo uses this file automatically on web (".web.tsx"),
 // because react-native-maps only works on Android and iOS. The phone uses HospitalMap.tsx.
 
 export type MapHospital = Pick<Hospital, 'id' | 'name' | 'area' | 'latitude' | 'longitude'>;
 
-type HospitalMapProps = {
-  hospitals: MapHospital[];
-  showUserLocation?: boolean;
+// Same props as HospitalMap.tsx, so screens work the same on web.
+type HospitalMapProps<T extends MapHospital> = {
+  hospitals: T[];
+  userLocation?: Position | null;
+  onHospitalSelect?: (hospital: T) => void;
   selectedHospitalId?: string | null;
-  onSelectHospital?: (id: string) => void;
   height?: number;
   interactive?: boolean;
 };
 
-export default function HospitalMap({ hospitals, height = 200 }: HospitalMapProps) {
+export default function HospitalMap<T extends MapHospital>({ hospitals, height = 200 }: HospitalMapProps<T>) {
   const count = hospitalsWithValidCoordinates(hospitals).length;
 
   return (
