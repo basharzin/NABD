@@ -1,20 +1,38 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import {
+  DAYS_BETWEEN_DONATIONS,
+  formatDays,
+  useDonationViewModel,
+} from '@/features/donation/viewmodels/donationViewModel';
 import Colors from '@/shared/Colors';
-import { DAYS_BETWEEN_DONATIONS, useDonationViewModel } from '@/features/donation/viewmodels/donationViewModel';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function CanIDonateScreen() {
-  const { user, days, canDonate, daysLeft, nextDate } = useDonationViewModel();
+  const { user, status, hasDonated, days, canDonate, daysLeft, nextDate, message } =
+    useDonationViewModel();
+  const invalidDate = status === 'invalid';
 
   return (
     <View style={styles.screen}>
       <View style={styles.card}>
         <Text style={[styles.status, { color: canDonate ? Colors.green : Colors.orange }]}>
-          {canDonate ? 'You can donate' : 'Not yet'}
+          {canDonate ? 'You can donate' : invalidDate ? 'Check your profile' : 'Not yet'}
         </Text>
-        <Text style={styles.big}>{canDonate ? 'Ready to donate' : `${daysLeft} days left`}</Text>
-        <Text style={styles.text}>Your last donation was {days} days ago ({user.lastDonation}).</Text>
-        {!canDonate && <Text style={styles.text}>You can donate again on {nextDate.toDateString()}.</Text>}
+        <Text style={styles.big}>
+          {canDonate ? 'Ready to donate' : invalidDate ? 'Invalid date' : `${formatDays(daysLeft)} left`}
+        </Text>
+        {invalidDate ? (
+          <Text style={styles.text}>{message}</Text>
+        ) : hasDonated ? (
+          <Text style={styles.text}>
+            Your last donation was {formatDays(days)} ago ({user.lastDonation}).
+          </Text>
+        ) : (
+          <Text style={styles.text}>You haven't donated yet.</Text>
+        )}
+        {!canDonate && nextDate && (
+          <Text style={styles.text}>You can donate again on {nextDate.toDateString()}.</Text>
+        )}
         <Text style={styles.small}>Donors must wait {DAYS_BETWEEN_DONATIONS} days between donations.</Text>
       </View>
 
