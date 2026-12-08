@@ -1,8 +1,13 @@
+import { Pressable, Text } from 'react-native';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import Colors from '@/shared/Colors';
+import { useApp } from '@/shared/AppContext';
+
 
 export default function TabLayout() {
+    const { logout } = useApp();
+
   return (
     <Tabs screenOptions={{ tabBarActiveTintColor: Colors.primary }}>
       <Tabs.Screen
@@ -36,6 +41,13 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profile',
+          
+                    headerRight: () => (
+            <Pressable onPress={() => logout()} style={{ marginRight: 16 }}>
+              <Text style={{ color: Colors.primary, fontWeight: '600' }}>Log out</Text>
+            </Pressable>
+          ),
+
           tabBarIcon: ({ color }) => (
             <SymbolView name={{ ios: 'person.fill', android: 'person', web: 'person' }} tintColor={color} size={26} />
           ),
