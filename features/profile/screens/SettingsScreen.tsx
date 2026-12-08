@@ -5,22 +5,22 @@ import { useSettingsViewModel } from '@/features/profile/viewmodels/profileViewM
 const DISTANCES = [5, 10, 20];
 
 export default function SettingsScreen() {
-  const s = useSettingsViewModel();
+  const { settings, error, changeSettings } = useSettingsViewModel();
 
   return (
     <View style={styles.screen}>
       <View style={styles.card}>
         <View style={styles.row}>
           <Text style={styles.text}>Available to donate</Text>
-          <Switch value={s.available} onValueChange={s.setAvailable} />
+          <Switch value={settings.available} onValueChange={(value) => changeSettings({ ...settings, available: value })} />
         </View>
         <View style={styles.row}>
           <Text style={styles.text}>Blood request alerts</Text>
-          <Switch value={s.requestAlerts} onValueChange={s.setRequestAlerts} />
+          <Switch value={settings.requestAlerts} onValueChange={(value) => changeSettings({ ...settings, requestAlerts: value })} />
         </View>
         <View style={styles.row}>
           <Text style={styles.text}>Donation reminders</Text>
-          <Switch value={s.reminders} onValueChange={s.setReminders} />
+          <Switch value={settings.reminders} onValueChange={(value) => changeSettings({ ...settings, reminders: value })} />
         </View>
       </View>
 
@@ -28,12 +28,14 @@ export default function SettingsScreen() {
         <Text style={styles.text}>Show requests within</Text>
         <View style={styles.wrap}>
           {DISTANCES.map((d) => (
-            <Pressable key={d} style={[styles.chip, s.distance === d && styles.chipActive]} onPress={() => s.setDistance(d)}>
-              <Text style={s.distance === d ? styles.chipTextActive : styles.chipText}>{d} km</Text>
+            <Pressable key={d} style={[styles.chip, settings.distance === d && styles.chipActive]} onPress={() => changeSettings({ ...settings, distance: d })}>
+              <Text style={settings.distance === d ? styles.chipTextActive : styles.chipText}>{d} km</Text>
             </Pressable>
           ))}
         </View>
       </View>
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <Text style={styles.version}>Nabd version 1.0.0</Text>
     </View>
@@ -50,5 +52,6 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { color: Colors.text },
   chipTextActive: { color: Colors.white, fontWeight: '600' },
+  error: { color: Colors.primary, textAlign: 'center' },
   version: { textAlign: 'center', color: Colors.grey, marginTop: 12 },
 });
