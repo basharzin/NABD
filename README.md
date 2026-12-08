@@ -74,13 +74,13 @@ What the coursework asks for in Phase 2, and who does what. Most of these marks 
 ### Bashar (team lead): Requests + login + shared code
 
 - Supabase setup (`shared/supabase.ts`), shared types, `shared/utils.ts`: **done**
-- Login and Register screens with validation (email format, password length)
-- Login state in `shared/AppContext.tsx` (`signUp`, `signInWithPassword`, `onAuthStateChange`, `signOut`, like Lab 6). After this, `user.id` is the real id instead of the temporary one
+- Login and Register screens with validation (email format, password length): **done**
+- **done:** login state in `shared/AppContext.tsx` (`signUp`, `signInWithPassword`, `onAuthStateChange`, `signOut`, like Lab 6). After this, `user.id` is the real id instead of the temporary one
 - `features/requests/api.ts`: `getRequests`, `createRequest` (table `requests`)
 - Validation + error messages in New Request (units, phone)
 - When a request is posted, add a row in `notifications`
 - Request Details: small map of the hospital (uses Karim's `HospitalMap`) and a "Get directions" button, plus "Share on WhatsApp"
-- Unit test for `canGiveTo`
+- Jest setup and unit test for `canGiveTo`: **done**
 - Replace the "dev open" policies in Supabase with real RLS policies
 - Review and merge everyone's pull requests, put the final report together
 
@@ -115,6 +115,29 @@ What the coursework asks for in Phase 2, and who does what. Most of these marks 
 
 - Write your part of the final report: your storage, validation, error handling and your unit test result
 - Rehearse the discussion: each member explains their screens, their `api.ts` and their test
+
+## Unit tests
+
+Jest is set up (`jest-expo`, like Lab 7). Run all tests with:
+
+```
+npm test
+```
+
+Put your test in a `__tests__` folder inside your own feature, with a name that ends in `.test.ts`, for example `features/donation/__tests__/donationViewModel.test.ts`.
+Test a plain function from your ViewModel (not a screen). Copy the style of `shared/__tests__/utils.test.ts`:
+
+```ts
+import { canGiveTo } from '@/shared/utils';
+
+describe('canGiveTo', () => {
+  test('O- can give to every blood type', () => {
+    expect(canGiveTo('O-', 'AB+')).toBe(true);
+  });
+});
+```
+
+Take a screenshot of the `npm test` result: it goes in the test results report.
 
 ## Order of work
 
