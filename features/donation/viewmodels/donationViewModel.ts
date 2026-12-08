@@ -2,13 +2,15 @@ import { useState } from 'react';
 import {
   bookDonation,
   cancelDonation,
+  getBloodBanks,
   completeDonation,
   getActiveBooking,
   getMyDonations,
   saveLastDonation,
 } from '@/features/donation/api';
 import { useApp } from '@/shared/AppContext';
-import { Donation } from '@/shared/models/types';
+import { Donation, Hospital } from '@/shared/models/types';
+import { HOSPITALS } from '@/shared/models/data';
 
 export const DAYS_BETWEEN_DONATIONS = 90;
 
@@ -80,6 +82,8 @@ export function useDonationViewModel() {
   const { user, setUser, donations, setDonations, requests, setRequests } = useApp();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // starts with the sample list, then the real list from Supabase replaces it
+  const [bloodBanks, setBloodBanks] = useState<Hospital[]>(HOSPITALS.filter((h) => h.hasBloodBank));
 
   const { canDonate, days, daysLeft, nextDate } = getEligibility(user.lastDonation);
 
@@ -99,6 +103,17 @@ export function useDonationViewModel() {
       setError('Could not load your donations. Check your internet and try again.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  // load the blood banks from the "hospitals" table
+  async function loadBloodBanks() {
+    try {
+      const data = await getBloodBanks();
+      if (data.length > 0) setBloodBanks(data);
+    } catch (e) {
+      // no internet: keep the sample list, so the donor can still choose
+      console.warn('Could not load blood banks', e);
     }
   }
 
@@ -176,6 +191,8 @@ export function useDonationViewModel() {
     loading,
     error,
     loadDonations,
+    bloodBanks,
+    loadBloodBanks,
     canDonate,
     days,
     daysLeft,

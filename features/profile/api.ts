@@ -62,11 +62,12 @@ export async function loadSettings(): Promise<Settings | null> {
   return text ? JSON.parse(text) : null;
 }
 
-export async function saveReadIds(ids: string[]): Promise<void> {
-  await AsyncStorage.setItem('readNotifications', JSON.stringify(ids));
+// each account has its own list, so two accounts on the same phone do not share it
+export async function saveReadIds(userId: string, ids: string[]): Promise<void> {
+  await AsyncStorage.setItem(`readNotifications-${userId}`, JSON.stringify(ids));
 }
 
-export async function loadReadIds(): Promise<string[]> {
-  const text = await AsyncStorage.getItem('readNotifications');
+export async function loadReadIds(userId: string): Promise<string[]> {
+  const text = await AsyncStorage.getItem(`readNotifications-${userId}`);
   return text ? JSON.parse(text) : [];
 }

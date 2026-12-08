@@ -102,7 +102,7 @@ export function useNotificationsViewModel() {
     setError('');
     try {
       const data = await getNotifications();
-      const readIds = await loadReadIds();
+      const readIds = await loadReadIds(user.id);
       const list = data.map((n) => ({ ...n, read: readIds.includes(n.id) }));
       setNotifications(filterForBloodType(list, user.bloodType));
     } catch (e) {
@@ -116,8 +116,8 @@ export function useNotificationsViewModel() {
 
   async function saveRead(ids: string[]) {
     try {
-      const saved = await loadReadIds();
-      await saveReadIds([...saved, ...ids.filter((id) => !saved.includes(id))]);
+      const saved = await loadReadIds(user.id);
+      await saveReadIds(user.id, [...saved, ...ids.filter((id) => !saved.includes(id))]);
     } catch (e) {
       console.warn('Could not save read notifications', e);
     }

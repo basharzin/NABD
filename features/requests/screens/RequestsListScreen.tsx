@@ -16,7 +16,7 @@ export default function RequestsListScreen() {
   return (
     <View style={styles.screen}>
       <Pressable style={styles.button} onPress={() => router.push('/new-request')}>
-        <Text style={styles.buttonText}>Post Urgent Request</Text>
+        <Text style={styles.buttonText}>Post Blood Request</Text>
       </Pressable>
 
       <View style={styles.row}>
