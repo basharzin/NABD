@@ -1,4 +1,4 @@
-import { DONATIONS, NOTIFICATIONS, REQUESTS } from "@/shared/models/data";
+import { DONATIONS, NOTIFICATIONS } from "@/shared/models/data";
 import {
   BloodType,
   Donation,
@@ -55,7 +55,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User>(EMPTY_USER);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [requests, setRequests] = useState<Request[]>(REQUESTS);
+  const [requests, setRequests] = useState<Request[]>([]);
   const [donations, setDonations] = useState<Donation[]>(DONATIONS);
   const [notifications, setNotifications] =
     useState<Notification[]>(NOTIFICATIONS);
