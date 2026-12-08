@@ -1,11 +1,26 @@
+import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { AppProvider } from '@/shared/AppContext';
+import { AppProvider, useApp } from '@/shared/AppContext';
 import Colors from '@/shared/Colors';
 
-export default function RootLayout() {
+function RootStack() {
+  const { session, loading } = useApp();
+
+  // wait until we know if a user is saved on the phone
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background }}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  const loggedIn = session !== null;
+
   return (
-    <AppProvider>
-      <Stack screenOptions={{ headerTintColor: Colors.primary }}>
+    <Stack screenOptions={{ headerTintColor: Colors.primary }}>
+      {/* only when logged in */}
+      <Stack.Protected guard={loggedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="new-request" options={{ title: 'New Request' }} />
         <Stack.Screen name="request/[id]" options={{ title: 'Request Details' }} />
@@ -15,7 +30,21 @@ export default function RootLayout() {
         <Stack.Screen name="donations" options={{ title: 'My Donations' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-      </Stack>
+      </Stack.Protected>
+
+      {/* only when logged out */}
+      <Stack.Protected guard={!loggedIn}>
+        <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="register" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AppProvider>
+      <RootStack />
     </AppProvider>
   );
 }
